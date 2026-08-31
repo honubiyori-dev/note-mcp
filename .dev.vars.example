@@ -1,0 +1,5 @@
+# `wrangler dev` でローカル実行するときに読み込まれるシークレットのテンプレート。
+# `cp .dev.vars.example .dev.vars` してから値を入れる（.dev.vars はコミット対象外）。
+# 本番（wrangler deploy後）は `npx wrangler secret put <NAME>` で別途設定する。
+NOTE_SESSION_COOKIE=
+MCP_ACCESS_TOKEN=

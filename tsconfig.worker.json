@@ -1,0 +1,7 @@
+{
+  "extends": "agents/tsconfig",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["src/worker.ts", "src/register-tools.ts", "src/note-client.ts", "src/text-to-html.ts"]
+}

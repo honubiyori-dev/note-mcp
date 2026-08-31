@@ -1,0 +1,56 @@
+name: Deploy Worker
+
+# mainブランチに、デプロイ内容に関係するファイルの変更がpush（≒マージ）されたときのみ
+# 自動でCloudflare Workersへデプロイする。READMEのみの変更等では走らない。
+#
+# 必要なリポジトリシークレット（GitHubのSettings > Secrets and variables > Actions）:
+#   CLOUDFLARE_API_TOKEN   Cloudflareダッシュボードで発行する「Edit Cloudflare Workers」権限のAPIトークン
+#   CLOUDFLARE_ACCOUNT_ID  CloudflareアカウントID
+#
+# note.comのセッションCookie（NOTE_SESSION_COOKIE）とMCPアクセストークン（MCP_ACCESS_TOKEN）は
+# ここでは扱わない。それらはCloudflare Workers側の永続シークレットとして
+# `npx wrangler secret put <NAME>` で一度だけ設定するもので、デプロイのたびに
+# 変わるものではないため、GitHub Actionsには一切渡さない（README参照）。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "wrangler.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Unit tests（本文HTML変換。外部通信なし）
+        run: npm run test:text-to-html
+
+      - name: Typecheck
+        run: npm run typecheck:worker
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

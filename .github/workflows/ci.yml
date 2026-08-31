@@ -1,0 +1,36 @@
+name: CI
+
+# フォークからのPull Requestでも安全に実行できるよう、Cloudflareへの認証を伴う
+# 処理（wrangler deploy）はここでは行わない。ビルド・テスト・型チェックのみ。
+# 実際のデプロイは deploy.yml（mainブランチへのpush時のみ・シークレット使用）が担当する。
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build (stdio/Docker向け)
+        run: npm run build
+
+      - name: Unit tests（本文HTML変換。外部通信なし）
+        run: npm run test:text-to-html
+
+      - name: Typecheck (Cloudflare Workers向け)
+        run: npm run typecheck:worker

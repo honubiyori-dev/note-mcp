@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "note-mcp",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "NOTE_MCP", "class_name": "NoteMcpAgent" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NoteMcpAgent"] }]
+  // NOTE_SESSION_COOKIE と MCP_ACCESS_TOKEN はここには書かない。
+  // `npx wrangler secret put <NAME>` でCloudflare側に暗号化保存する
+  // （README「常時稼働させたい場合」参照）。
+}

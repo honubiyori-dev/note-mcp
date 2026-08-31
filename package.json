@@ -1,0 +1,36 @@
+{
+  "name": "note-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for creating and updating drafts on your own note.com account (unofficial API, use at your own risk).",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "note-mcp": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "test:text-to-html": "tsx src/text-to-html.test.ts",
+    "typecheck:worker": "tsc -p tsconfig.worker.json --noEmit",
+    "dev:worker": "wrangler dev",
+    "deploy:worker": "wrangler deploy"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "agents": "^0.22.0",
+    "dotenv": "^17.2.3",
+    "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260831.1",
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.127.1"
+  }
+}
