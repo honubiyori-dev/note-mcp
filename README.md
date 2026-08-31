@@ -37,6 +37,8 @@ note.com は記事投稿の公式APIを公開していません。本プロジ�
 ①は実行時の環境変数、②はCloudflare Secretsとして渡す必要があります
 （`.env` / `.dev.vars` はテンプレート（`.env.example` / `.dev.vars.example`）のみを
 コミット対象とし、実際の値を入れたファイルは `.gitignore` で除外されます）。
+②は`/mcp`エンドポイント自体もOAuth（Dynamic Client Registration対応）で保護されており、
+ブラウザでのログイン（`MCP_ACCESS_TOKEN`をパスワードとして入力）を経ないと接続できません。
 
 ## 必要なもの
 
@@ -105,10 +107,13 @@ claude mcp add note-mcp --scope user -- \
 
 ## 常時稼働させたい場合（Cloudflare Workers）
 
-PCを起動していなくても（`/schedule` のクラウドスケジュール実行などからも）使えるように
-したい場合は、①のstdio版とは別に、Cloudflare Workers上に常時稼働のMCPサーバーを
-デプロイできます。ツールの中身（`src/register-tools.ts`）は共通で、通信方式だけが
-stdioからHTTP（Streamable HTTP）に変わります。
+PCを起動していなくても（`/schedule` のクラウドスケジュール実行や、スマホ・ブラウザの
+claude.aiからも）使えるようにしたい場合は、①のstdio版とは別に、Cloudflare Workers上に
+常時稼働のMCPサーバーをデプロイできます。ツールの中身（`src/register-tools.ts`）は
+共通で、通信方式だけがstdioからHTTP（Streamable HTTP）に変わり、認証はOAuth 2.1
+（Dynamic Client Registration対応。[`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider)使用）に
+なります。claude.aiのカスタムコネクタはOAuthを前提にしているため、この方式にすることで
+Claude Code・claude.ai（Web/Desktop/モバイル）のどちらからも同じ手順で接続できます。
 
 **必要なもの:** [Cloudflareアカウント](https://dash.cloudflare.com/sign-up)（無料枠で可）
 
@@ -119,23 +124,37 @@ npm install
 npx wrangler login
 ```
 
-### 2. シークレットを設定
+### 2. KVネームスペースを作成
+
+OAuthの認可コード・トークン・DCRで登録されたクライアント情報を保存するために使う
+（`@cloudflare/workers-oauth-provider`が内部で使用）。このリポジトリをforkした場合は
+自分のアカウントで作り直す必要がある。
+
+```bash
+npx wrangler kv namespace create OAUTH_KV
+```
+
+表示された`id`を`wrangler.jsonc`の`kv_namespaces`に反映する（フォーク元のIDのままだと
+他人のネームスペースを指してしまい失敗する）。
+
+### 3. シークレットを設定
 
 note.comのセッションCookie（[取得方法](#1-cookieの取得方法)は①と同じ）に加えて、
-Worker用のアクセストークンも作る。これは「誰でもこのURLを叩けば投稿できる」状態を
-防ぐための、このMCPサーバー専用の合言葉（note.com自体のパスワードやCookieとは別物）。
+ログイン用のパスワードも作る。これは、Claude Code・claude.aiがOAuthで接続する際に
+ブラウザのログイン画面（`/authorize`）で入力する「このMCPサーバーの持ち主本人であることの
+証明」用の合言葉（note.com自体のパスワードやCookieとは別物）。
 
 ```bash
 # ランダムな値を生成（例）
 openssl rand -hex 32
 
 npx wrangler secret put NOTE_SESSION_COOKIE
-npx wrangler secret put MCP_ACCESS_TOKEN   # 上で生成した値を貼り付ける
+npx wrangler secret put MCP_ACCESS_TOKEN   # 上で生成した値を貼り付ける。ログインパスワードとして使う
 ```
 
 どちらもCloudflare側に暗号化して保存され、リポジトリやDockerイメージには一切残らない。
 
-### 3. デプロイ
+### 4. デプロイ
 
 **方法A（推奨）: GitHub Actions経由で自動デプロイ**
 
@@ -172,16 +191,33 @@ npm run deploy:worker
 どちらの方法でも、成功すると `https://note-mcp.<あなたのサブドメイン>.workers.dev`
 が発行される（同一Workerなので、方法Aと方法Bを併用しても問題ない）。
 
-### 4. Claude Codeへの登録（ユーザースコープ）
+### 5. 接続する
+
+OAuth対応にしたことで、Claude Code・claude.ai（Web/Desktop/モバイル）のどちらからも
+同じMCPサーバーに接続できる。初回はブラウザでログイン画面が開き、手順3で設定した
+`MCP_ACCESS_TOKEN`をパスワードとして入力する（以後はトークンが自動更新されるため、
+毎回入力する必要はない）。
+
+**Claude Codeの場合:**
 
 ```bash
 claude mcp add note-mcp-remote --scope user --transport http \
-  -H "Authorization: Bearer <MCP_ACCESS_TOKENの値>" \
   https://note-mcp.<あなたのサブドメイン>.workers.dev/mcp
 ```
 
-ローカル/Docker版（①）と名前が被らないよう `note-mcp-remote` 等の別名にすると、
-両方を併用する場合にも混乱しない。
+`-H`でのヘッダー指定は不要（OAuthに統一したため）。ローカル/Docker版（①）と名前が
+被らないよう `note-mcp-remote` 等の別名にすると、両方を併用する場合にも混乱しない。
+接続時にブラウザが開かない場合は `claude mcp login note-mcp-remote` を実行する。
+
+**claude.aiの場合:**
+
+1. Customize → Connectors → 「Add custom connector」
+2. MCPサーバーのURL（`https://note-mcp.<あなたのサブドメイン>.workers.dev/mcp`）を入力
+3. 保存すると自動的にOAuthのログイン画面へリダイレクトされるので、`MCP_ACCESS_TOKEN`を
+   パスワードとして入力して「許可する」
+
+Advanced settings（OAuth Client ID/Secret）の入力は不要（Dynamic Client Registrationで
+claude.ai側が自動的にクライアント登録するため）。
 
 ### ローカルでWorkerの動作確認をする場合
 
@@ -202,8 +238,10 @@ npm run dev:worker               # wrangler dev。Cloudflareへのデプロイ�
 - **タグ付けも未確認**: 同様に、実際の通信を確認しながら `updateHashtags` を調整してください。
 - **セッションCookieの有効期限**: 切れた場合は取得し直して、①は `.env`、②は
   `npx wrangler secret put NOTE_SESSION_COOKIE` で再設定してください。
-- **Cloudflare Workers版の到達範囲**: `MCP_ACCESS_TOKEN` は「誰でも投稿できる」状態を防ぐ
-  最低限の認証です。厳密なアクセス制御が必要な場合はCloudflare Access等の追加を検討してください。
+- **OAuthは単一ユーザー専用の簡易実装**: `/authorize`のログイン画面はユーザーごとの
+  アカウント管理をせず、`MCP_ACCESS_TOKEN`と一致するパスワードなら誰でもログインできる
+  設計です（このMCPサーバーの持ち主1人だけが使う前提のため）。複数人での利用や、
+  より厳密なアクセス制御が必要な場合はCloudflare Access等の追加を検討してください。
 
 ## ローカル開発（Dockerを使わない場合）
 
