@@ -21,6 +21,8 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/deploy.yml"
+  # Secrets登録後の疎通確認や、コード変更なしでの再デプロイをしたい場合に手動実行できるように。
+  workflow_dispatch: {}
 
 permissions:
   contents: read
