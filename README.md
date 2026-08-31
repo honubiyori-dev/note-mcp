@@ -41,7 +41,7 @@ note.com は記事投稿の公式APIを公開していません。本プロジ�
 ## 必要なもの
 
 - [Docker](https://www.docker.com/)（推奨。環境を問わず動かせます）
-- または Node.js 20以上（Dockerを使わずローカル実行する場合）
+- または Node.js 22以上（Dockerを使わずローカル実行する場合。wranglerがNode 22以上を要求するため）
 - note.com のアカウント（ログイン済みのブラウザ）
 
 ## セットアップ（① ローカル / Docker）
