@@ -11,7 +11,7 @@
   // @cloudflare/workers-oauth-provider がOAuthの認可コード・トークン・DCR登録情報を
   // 保存するためのKVネームスペース（`npx wrangler kv namespace create OAUTH_KV`で作成）。
   // このリポジトリをforkする場合は、自分のアカウントで作り直してidを差し替えること。
-  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "c59118f74adc46f2bdeea83f4a32158c" }]
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "417a9f4102c844cdb2debad7e3220730" }]
   // NOTE_SESSION_COOKIE と MCP_ACCESS_TOKEN はここには書かない。
   // `npx wrangler secret put <NAME>` でCloudflare側に暗号化保存する
   // （README「常時稼働させたい場合」参照）。
